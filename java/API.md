@@ -517,7 +517,198 @@ class Student{
 - HashMap是Map接口的实现类
 - HashMap和HashSet的底层原理都是哈希表结构，依赖hashCode方法和equals方法保证键的唯一，如果键存储的是自定义的对象，需要重写hashCode方法和equals方法
 
+##### LinkedHashMap
+- 与HashMap相比较，这里是有序的（存储和取出元素的顺序是一致的）
+- 底层依旧是哈希表，只是每个键值对元素又额外多了一个双链表的机制存储存储的顺序
+![alt text](image-15.png)
 
+##### TreeMap
+- TreeMap和TreeSet底层原理一样，都是红黑树结构的
+- 不重复、无索引、可排序（默认是按照键从小到大进行排序的，也可以自定义键的排序规则）
+```java
+//默认排序
+ TreeMap<Integer,String> treeMap=new TreeMap<>();
+        treeMap.put(3,"2");
+        treeMap.put(2,"232");
+        treeMap.put(1,"2");
+        System.out.println(treeMap);//{1=2, 2=232, 3=2}
+	//自定义键排序方式一
+	        TreeMap<Integer,String> treeMap=new TreeMap<>((o1,o2)->o2-o1);
+        treeMap.put(3,"2");
+        treeMap.put(2,"232");
+        treeMap.put(1,"2");
+        System.out.println(treeMap);//{3=2, 2=232, 1=2}
+```
+```java
+//自定义键排序方式二：
+import java.util.*;
+
+class Student implements Comparable<Student>{
+    private String name;
+    private int age;
+
+    public Student(String name, int age) {
+        this.name = name;
+        this.age = age;
+    }
+
+    @Override
+    public String toString() {
+        return "Student{" +
+                "name='" + name + '\'' +
+                ", age=" + age +
+                '}';
+    }
+
+    @Override
+    public int compareTo(Student o) {
+        return this.age-o.age;
+    }
+}
+class App{
+    public static void main(String[] args) {
+        TreeMap<Student,String> treeMap=new TreeMap<>();
+        Student s1=new Student("小明",21);
+        Student s2=new Student("小花",23);
+        Student s3=new Student("小华",22);
+        treeMap.put(s1,"中国");
+        treeMap.put(s2,"日本");
+        treeMap.put(s3,"美国");
+        System.out.println(treeMap);//{Student{name='小明', age=21}=中国, Student{name='小华', age=22}=美国, Student{name='小花', age=23}=日本}
+    }
+}
+```
+### 创建不可变集合
+- static<E> list<E> of(E...elements) 创建一个具有指定元素的List集合的对象
+- static<E> Set<E> of(E...elements) 创建一个具有指定元素的Set集合对象
+- static<K,V> Map<K,V> of (E...elements) 创建一个具有指定元素的Map集合对象
+```java
+        List<Integer> list = List.of(1, 2, 3);//创建不可变的list集合
+        list.remove(1);
+//        System.out.println(list); //这一行报错，因为不可变集合不能删除元素
+        HashMap<String, String> hashMap = new HashMap<>();
+        hashMap.put("1", "长沙");
+        hashMap.put("2", "广州");
+        hashMap.put("3", "深圳");
+        Map.Entry[] arr1 = new Map.Entry[0];//创建一个数组长度为0的Entry空数组
+        Map.Entry[] arr2 = hashMap.entrySet().toArray(arr1);
+        Map map = Map.ofEntries(arr2);//创建不可变的map集合
+//        map.remove("1"); //这一行报错，因为不可变集合不能删除元素
+```
+## Stream流
+函数式编程：需要先得到一条Stream流
+- 单列集合：default Stream<E> stream()，Collection中的默认方法
+- 双列集合：无法直接使用stream流，需要先转换成Set
+- 数组：public static<T> Stream<T> stream(T[] array)，需要使用到Arrays工具类中的静态方法
+- 一堆零散数据：public Static<T> Stream<T> of(T...values),Stream接口中的静态方法
+```java	
+//单列集合的流
+		ArrayList<String> arrayList = new ArrayList<>();
+		arrayList.add("张三");
+		arrayList.add("李四");
+		arrayList.add("张无忌");
+		arrayList.add("王八蛋");
+		arrayList.stream().filter(name->name.startsWith("张")).filter(name->name.length()==3).forEach(name-> System.out.println(name));
+//Map的流
+   HashMap<String, String> hashMap = new HashMap<>();
+		hashMap.put("1","2");
+		hashMap.put("3","4");
+		hashMap.keySet().stream().forEach(key-> System.out.println(key));
+		hashMap.entrySet().stream().forEach(entry-> System.out.println(entry));//输出1=3以及3=4
+//数组的流
+		int[] arr=new int[]{1,2,3,4,5,6};
+		Arrays.stream(arr).forEach(num-> System.out.println(num));
+//零散数据的流
+Stream.of(1,2,3).forEach(num-> System.out.println(num));
+```
+### Stream流的中间方法
+- Stream<T> filter(Predicate<? super T> predicate) 过滤
+- Stream<T> limit(long maxsize) 获取前几个元素
+- Stream<T> skip(long n) 跳过前n个元素
+- Stream<T> distinct() 元素去重，依赖hashCode方法和equals方法
+- static<T> Stream<T> concat(Stream a,Stream b)合并a和b两个流为一个流，如果两个流中的类型不一致，则会提升为两个类型共同的父类型
+- Stream<R> map(Function<T,R> mapper)转换流中的数据类型
+```java
+//通过以下case我们可以知道最好是直接使用链式编程，不要返回变量
+		ArrayList<String> arrayList = new ArrayList<>();
+		arrayList.add("张三");
+		arrayList.add("李四");
+		arrayList.add("张无忌");
+		arrayList.add("王八蛋");
+		Stream<String> stream1 = arrayList.stream().filter(name -> name.startsWith("张"));
+		Stream<String> stream2 = stream1.filter(name -> name.length() == 3);
+//        stream1.forEach(name-> System.out.println(name)); //直接报错，因为在上面一行中，stream1已经使用过了
+```
+
+```java
+//合并流的case
+   ArrayList<String> arrayList1 = new ArrayList<>();
+		arrayList1.add("张三");
+		arrayList1.add("李四");
+		ArrayList<String> arrayList2 = new ArrayList<>();
+		arrayList2.add("张无忌");
+		arrayList2.add("王八蛋");
+		Stream.concat(arrayList1.stream(),arrayList2.stream()).filter(s->s.length()==3);
+```
+### Stream流中间方法collect
+```java
+//将其收集到Set
+ Set<String> set = Stream.concat(arrayList1.stream(), arrayList2.stream()).filter(s -> s.length() == 3).collect(Collectors.toSet());
+        System.out.println(set);
+//同理也可以收集到Map或者List中
+```
+## 方法引用
+把已经有的方法拿过来用，当做函数式接口中抽象方法的方法体
+- 被引用的方法必须存在
+- 被引用的方法的形参以及返回值需要跟抽象方法保持一致
+```java
+//1. 引用静态方法
+class App {
+    public static void main(String[] args) {
+       Integer[] nums={2,1,4,3};
+//       Arrays.sort(nums,(a,b)->a-b);
+       //使用方法引用
+        Arrays.sort(nums,App::substruct);
+        for(Integer num:nums){
+            System.out.println(num);
+        }
+    }
+
+    static Integer substruct(Integer o1,Integer o2){
+        return o1-o2;
+    }
+}	
+//2. 引用成员方法
+//3. 引用构造方法
+
+```
+## 可变参数
+1. 在方法的形参中最多只能写一个可变参数
+2. 在方法中，如果除了可变参数之外，还有其他参数，那么可变参数要写在最后（和js一样的）
+```java
+ public static int getSum(int ...args){
+        int total=0;
+        for(int i=0;i<args.length;i++){
+            total=total+args[i];
+        }
+        return total;
+    }
+	getSum(1,2,3);
+	getSum(3);
+```
+## Collections
+- java.util.Collections：集合工具类
+- public static <T> boolean addAll(Collection<T> c,T ...elements)：批量添加元素
+- public static void shuffle(List<?> list)：打乱list集合元素的顺序
+```java
+  ArrayList<String> arrayList=new ArrayList<>();
+	//批量添加元素到list中
+	Collections.addAll(arrayList,"abc","def","ghi");
+	System.out.println(arrayList);//[abc, def, ghi]
+	//打乱集合中的元素
+	Collections.shuffle(arrayList);
+	System.out.println(arrayList);
+```
 ## Math类
 
 ```java
